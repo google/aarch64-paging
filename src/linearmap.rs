@@ -146,6 +146,7 @@ pub type LinearMap<R> = Mapping<LinearTranslation<<R as TranslationRegime>::Attr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tlb::{self, EmulatedLinearMap};
     use crate::{
         MapError,
         descriptor::El1Attributes,
@@ -161,7 +162,7 @@ mod tests {
     #[test]
     fn map_valid() {
         // A single byte at the start of the address space.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -176,7 +177,7 @@ mod tests {
         );
 
         // Two pages at the start of the address space.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -191,7 +192,7 @@ mod tests {
         );
 
         // A single byte at the end of the address space.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -211,7 +212,7 @@ mod tests {
         // The entire valid address space. Use an offset that is a multiple of the level 2 block
         // size to avoid mapping everything as pages as that is really slow.
         const LEVEL_2_BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(LEVEL_2_BLOCK_SIZE as isize, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -229,7 +230,7 @@ mod tests {
     #[test]
     fn map_valid_negative_offset() {
         // A single byte which maps to IPA 0.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(-(PAGE_SIZE as isize), VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -244,7 +245,7 @@ mod tests {
         );
 
         // Two pages at the start of the address space.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(-(PAGE_SIZE as isize), VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -259,7 +260,7 @@ mod tests {
         );
 
         // A single byte at the end of the address space.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(-(PAGE_SIZE as isize), VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -279,7 +280,7 @@ mod tests {
         // The entire valid address space. Use an offset that is a multiple of the level 2 block
         // size to avoid mapping everything as pages as that is really slow.
         const LEVEL_2_BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(-(LEVEL_2_BLOCK_SIZE as isize), VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -299,7 +300,7 @@ mod tests {
         // With 4 levels of page tables, the topmost 512 GiB of the address space is the last level 0
         // chunk, which ends at 2^64. Map a region there, as a kernel linked at
         // 0xffff_ffff_8000_0000 would.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(GIB_512_S, VaRange::Upper),
             0,
             El1And0::with_asid(1),
@@ -322,7 +323,7 @@ mod tests {
         const BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
         let region =
             MemoryRegion::new(usize::MAX - 2 * BLOCK_SIZE + 1, usize::MAX - BLOCK_SIZE + 1);
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(GIB_512_S, VaRange::Upper),
             0,
             El1And0::with_asid(1),
@@ -356,7 +357,7 @@ mod tests {
 
     #[test]
     fn map_out_of_range() {
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -392,7 +393,7 @@ mod tests {
 
     #[test]
     fn map_invalid_offset() {
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(-4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -553,7 +554,7 @@ mod tests {
     #[test]
     fn block_mapping() {
         // Test that block mapping is used when the PA is appropriately aligned...
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(1 << 30, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -568,7 +569,7 @@ mod tests {
         assert_eq!(pagetable.root.mapping_level(VirtualAddress(0)), Some(1));
 
         // ...but not when it is not.
-        let mut pagetable = LinearMap::new(
+        let mut pagetable = tlb::mapping(
             LinearTranslation::new(1 << 29, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -583,8 +584,8 @@ mod tests {
         assert_eq!(pagetable.root.mapping_level(VirtualAddress(0)), Some(2));
     }
 
-    fn make_map() -> LinearMap<El1And0> {
-        let mut lmap = LinearMap::new(
+    fn make_map() -> EmulatedLinearMap<El1And0> {
+        let mut lmap = tlb::mapping(
             LinearTranslation::new(4096, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -640,7 +641,7 @@ mod tests {
     fn breakup_invalid_block() {
         const BLOCK_RANGE: usize = 0x200000;
 
-        let mut lmap = LinearMap::new(
+        let mut lmap = tlb::mapping(
             LinearTranslation::new(0x1000, VaRange::Lower),
             1,
             El1And0::with_asid(1),
@@ -675,7 +676,7 @@ mod tests {
     #[should_panic]
     fn split_live_block_mapping() -> () {
         const BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
-        let mut lmap = LinearMap::new(
+        let mut lmap = tlb::mapping(
             LinearTranslation::new(BLOCK_SIZE as isize, VaRange::Lower),
             1,
             El1And0::with_asid(1),

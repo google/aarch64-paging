@@ -94,6 +94,13 @@
     `Mapping::new(TRANSLATION, ROOT_LEVEL, REGIME::with_asid(ASID))`, where `TRANSLATION` selects
     `VA_RANGE`, e.g., `LinearTranslation::new(OFFSET, VA_RANGE)`.
 
+### Other changes
+
+- Added a TLB emulation for testing, which panics when the TLB maintenance performed for live page
+  tables is insufficient to prevent TLB conflicts, e.g., because a live mapping is changed without
+  break-before-make, or because the required barriers or TLB invalidation instructions are missing
+  or issued in the wrong order.
+
 ## 0.12.3
 
 ### Bugfixes

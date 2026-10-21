@@ -131,6 +131,7 @@ pub type IdMap<R> = Mapping<IdTranslation<<R as TranslationRegime>::Attributes>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tlb::{self, EmulatedIdMap};
     use crate::{
         MapError, VirtualAddress,
         descriptor::{El1Attributes, UpdatableDescriptor},
@@ -145,7 +146,7 @@ mod tests {
     #[test]
     fn map_valid() {
         // A single byte at the start of the address space.
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -163,7 +164,7 @@ mod tests {
         }
 
         // Two pages at the start of the address space.
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -181,7 +182,7 @@ mod tests {
         }
 
         // A single byte at the end of the address space.
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -202,7 +203,7 @@ mod tests {
         }
 
         // Two pages, on the boundary between two subtables.
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -220,7 +221,7 @@ mod tests {
         }
 
         // The entire valid address space.
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -241,7 +242,7 @@ mod tests {
     #[test]
     fn map_break_before_make() {
         const BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &MemoryRegion::new(BLOCK_SIZE, 2 * BLOCK_SIZE),
@@ -266,7 +267,7 @@ mod tests {
             idmap.deactivate(ttbr);
         }
 
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &MemoryRegion::new(BLOCK_SIZE, 2 * BLOCK_SIZE),
@@ -433,7 +434,7 @@ mod tests {
 
     #[test]
     fn map_out_of_range() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
 
         // One byte, just past the edge of the valid range.
         assert_eq!(
@@ -467,7 +468,7 @@ mod tests {
     fn unmap_live_block_mapping_with_no_block_mappings() {
         const BLOCK_SIZE: usize = PAGE_SIZE << BITS_PER_LEVEL;
         let block = MemoryRegion::new(BLOCK_SIZE, 2 * BLOCK_SIZE);
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &block,
@@ -575,12 +576,12 @@ mod tests {
             .union(El1Attributes::ACCESSED)
             .union(El1Attributes::NT);
         let block = MemoryRegion::new(BLOCK_SIZE, 2 * BLOCK_SIZE);
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(&block, FLAGS, Constraints::empty())
             .unwrap();
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
-        // active for the sake of BBM rules.
+        // active for the sake of BBM rules and the TLB emulation.
         let ttbr = unsafe { idmap.activate() };
         // Mapping the block again with the same physical address and attributes changes nothing,
         // so it doesn't violate break-before-make.
@@ -593,7 +594,7 @@ mod tests {
     #[test]
     #[should_panic]
     fn split_live_block_mapping() -> () {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &MemoryRegion::new(0, PAGE_SIZE << BITS_PER_LEVEL),
@@ -634,7 +635,7 @@ mod tests {
     #[test]
     fn modify_live_mapping_failing_halfway() {
         let range = MemoryRegion::new(0, 2 * PAGE_SIZE);
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &range,
@@ -686,7 +687,7 @@ mod tests {
         // Partially covers both the block mapping and the unmapped block after it.
         let range = MemoryRegion::new(BLOCK_SIZE + PAGE_SIZE, 2 * BLOCK_SIZE + PAGE_SIZE);
         let flags = NORMAL_CACHEABLE | El1Attributes::VALID | El1Attributes::ACCESSED;
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(&mapped, flags, Constraints::empty())
             .unwrap();
@@ -698,7 +699,7 @@ mod tests {
                 Ok(())
             }
         };
-        let walk = |idmap: &IdMap<El1And0>, region: &MemoryRegion| {
+        let walk = |idmap: &EmulatedIdMap<El1And0>, region: &MemoryRegion| {
             let mut descriptors = alloc::vec::Vec::new();
             idmap
                 .walk_range(region, &mut |mr, d, level| {
@@ -762,8 +763,8 @@ mod tests {
         assert_eq!(walk(&idmap, &unmapped), unsplit[1..]);
     }
 
-    fn make_map() -> (IdMap<El1And0>, usize) {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+    fn make_map() -> (EmulatedIdMap<El1And0>, usize) {
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         idmap
             .map_fixed_range(
                 &MemoryRegion::new(0, PAGE_SIZE * 2),
@@ -841,7 +842,7 @@ mod tests {
     #[test]
     fn breakup_invalid_block() {
         const BLOCK_RANGE: usize = 0x200000;
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
         let ttbr = unsafe { idmap.activate() };
@@ -880,7 +881,7 @@ mod tests {
 
     #[test]
     fn unmap_subtable() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         assert_eq!(idmap.size(), PAGE_SIZE * 512 * 512 * 512);
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
@@ -922,7 +923,7 @@ mod tests {
 
     #[test]
     fn unmap_subtable_higher() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         assert_eq!(idmap.size(), PAGE_SIZE * 512 * 512 * 512);
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
@@ -965,7 +966,7 @@ mod tests {
 
     #[test]
     fn compact() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         assert_eq!(idmap.size(), PAGE_SIZE * 512 * 512 * 512);
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
@@ -1009,7 +1010,7 @@ mod tests {
 
     #[test]
     fn compact_blocks() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         assert_eq!(idmap.size(), PAGE_SIZE * 512 * 512 * 512);
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
@@ -1055,7 +1056,7 @@ mod tests {
     /// When an unmapped entry is split into a table, all entries should be zero.
     #[test]
     fn split_table_zero() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
 
         idmap
             .map_fixed_range(
@@ -1080,7 +1081,7 @@ mod tests {
 
     #[test]
     fn modify_unmap_compact() {
-        let mut idmap = IdMap::new(IdTranslation::new(), 1, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1));
         assert_eq!(idmap.size(), PAGE_SIZE * 512 * 512 * 512);
         // SAFETY: This doesn't actually activate the page table in tests, it just treats it as
         // active for the sake of BBM rules.
@@ -1124,19 +1125,19 @@ mod tests {
     #[test]
     fn table_sizes() {
         assert_eq!(
-            IdMap::<El1And0>::new(IdTranslation::new(), 0, El1And0::with_asid(1)).size(),
+            tlb::mapping(IdTranslation::new(), 0, El1And0::with_asid(1)).size(),
             1 << 48
         );
         assert_eq!(
-            IdMap::<El1And0>::new(IdTranslation::new(), 1, El1And0::with_asid(1)).size(),
+            tlb::mapping(IdTranslation::new(), 1, El1And0::with_asid(1)).size(),
             1 << 39
         );
         assert_eq!(
-            IdMap::<El1And0>::new(IdTranslation::new(), 2, El1And0::with_asid(1)).size(),
+            tlb::mapping(IdTranslation::new(), 2, El1And0::with_asid(1)).size(),
             1 << 30
         );
         assert_eq!(
-            IdMap::<El1And0>::new(IdTranslation::new(), 3, El1And0::with_asid(1)).size(),
+            tlb::mapping(IdTranslation::new(), 3, El1And0::with_asid(1)).size(),
             1 << 21
         );
     }
@@ -1144,7 +1145,7 @@ mod tests {
     #[test]
     fn dont_use_l0_block_mapping() {
         // We don't currently support FEAT_LPA2; test that the mappings do not attempt to use huge tables
-        let mut idmap = IdMap::new(IdTranslation::new(), 0, El1And0::with_asid(1));
+        let mut idmap = tlb::mapping(IdTranslation::new(), 0, El1And0::with_asid(1));
         let block_size = PAGE_SIZE * 512 * 512 * 512; // 512 GiB, corresponding to Level 0
         let range = MemoryRegion::new(0, block_size);
 

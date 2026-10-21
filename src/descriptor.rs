@@ -436,8 +436,12 @@ impl<A: PagingAttributes> Descriptor<A> {
     }
 
     pub(crate) fn set(&mut self, pa: PhysicalAddress, flags: A) {
+        #[cfg(test)]
+        let old = self.0.load(Ordering::Relaxed);
         self.0
             .store(Self::bits_from_parts(pa, flags), Ordering::Release);
+        #[cfg(test)]
+        crate::tlb::store(&self.0, old, self.0.load(Ordering::Relaxed));
     }
 
     pub(crate) fn subtable<T: Translation<A>>(
@@ -554,7 +558,10 @@ impl<'a, A: PagingAttributes> UpdatableDescriptor<'a, A> {
         let val = Descriptor::<A>::bits_from_parts(pa, flags);
         match &mut self.descriptor {
             DescriptorEnum::Active(d) | DescriptorEnum::Inactive(d) => {
-                self.updated |= val != d.0.swap(val, Ordering::Release)
+                let old = d.0.swap(val, Ordering::Release);
+                self.updated |= val != old;
+                #[cfg(test)]
+                crate::tlb::store(&d.0, old, val);
             }
             DescriptorEnum::ActiveClone(d, _) | DescriptorEnum::InactiveClone(d, _) => {
                 self.updated |= *d != val;

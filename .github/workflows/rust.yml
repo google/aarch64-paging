@@ -25,6 +25,8 @@ jobs:
         run: cargo test
       - name: Run tests without default features
         run: cargo test --no-default-features
+      - name: Run tests with portable-atomic without default features
+        run: cargo test --no-default-features --features=portable-atomic
       - name: Run clippy
         uses: actions-rs/clippy-check@v1
         with:

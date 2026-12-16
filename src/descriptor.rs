@@ -11,11 +11,11 @@ use crate::paging::PAGE_SIZE;
 use crate::paging::PageTableWithLevel;
 use crate::paging::align_down;
 
+use crate::{AtomicUsize, Ordering};
 use bitflags::bitflags;
 use core::fmt::{self, Debug, Display, Formatter};
 use core::marker::PhantomData;
 use core::ops::{Add, BitAnd, BitOr, BitXor, Not, Sub};
-use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// An aarch64 virtual address, the input type of a stage 1 page table.
 #[derive(Copy, Clone, Default, Eq, Ord, PartialEq, PartialOrd)]

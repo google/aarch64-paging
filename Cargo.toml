@@ -14,6 +14,7 @@ categories = ["embedded", "no-std", "hardware-support"]
 
 [dependencies]
 bitflags = "2.13.0"
+portable-atomic = { version = "1", default-features = false, optional = true }
 thiserror = { version = "2.0.18", default-features = false }
 
 [dev-dependencies]
@@ -22,6 +23,7 @@ bolero = "0.13"
 [features]
 default = ["alloc"]
 alloc = []
+portable-atomic = ["dep:portable-atomic"]
 
 # Used by `cargo bolero test`, which builds the tests with this profile for coverage-guided fuzzing.
 [profile.fuzz]

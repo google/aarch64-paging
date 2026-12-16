@@ -81,6 +81,7 @@ use crate::paging::{
 };
 #[cfg(feature = "alloc")]
 use crate::paging::{Constraints, FixedTranslation, PageTable, Translation, VaRange};
+use crate::{AtomicUsize, Ordering};
 #[cfg(feature = "alloc")]
 use crate::{MapError, Mapping};
 use core::any::{Any, TypeId, type_name};
@@ -91,7 +92,6 @@ use core::mem::size_of;
 use core::ops::Deref;
 #[cfg(feature = "alloc")]
 use core::ptr::NonNull;
-use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::HashMap;
 use std::string::String;
 use std::vec::Vec;

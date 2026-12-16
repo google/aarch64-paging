@@ -25,6 +25,8 @@ jobs:
         run: cargo test
       - name: Run tests without default features
         run: cargo test --no-default-features
+      - name: Run tests with portable-atomic without default features
+        run: cargo test --no-default-features --features=portable-atomic
       - name: Run clippy
         uses: auguwu/clippy-action@9817d076b82df0194935be9db6154c56ac07b317 # 1.5.0
         with:

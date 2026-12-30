@@ -56,6 +56,10 @@
 - Added `align_down` method to `PhysicalAddress`.
 - Added a new `FixedTranslation` trait implemented by `IdTranslation` and `LinearTranslation`, and
   a new method `Mapping::map_fixed_range` for translations implementing this trait.
+- Replaced `AtomicUsize::swap` with `load` and `store` in `UpdatableDescriptor::set` so
+  `Descriptor` only requires atomic load/store support.
+- Added an optional `portable-atomic` Cargo feature to use `portable_atomic::AtomicUsize` for
+  `Mapping::active_count`, enabling targets without hardware atomic CAS support.
 
 ### Breaking changes
 

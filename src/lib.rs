@@ -72,7 +72,9 @@ extern crate std;
 use bitflags::Flags;
 #[cfg(target_arch = "aarch64")]
 use core::arch::asm;
-use core::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(not(feature = "portable-atomic"))]
+use core::sync::atomic::AtomicUsize;
+use core::sync::atomic::Ordering;
 use descriptor::{
     Descriptor, DescriptorBits, PagingAttributes, PhysicalAddress, UpdatableDescriptor,
     VirtualAddress,
@@ -81,6 +83,8 @@ use paging::{
     Constraints, FixedTranslation, MemoryRegion, PAGE_SIZE, RootTable, Translation,
     TranslationRegime,
 };
+#[cfg(feature = "portable-atomic")]
+use portable_atomic::AtomicUsize;
 use thiserror::Error;
 
 /// An error attempting to map some range in the page table.

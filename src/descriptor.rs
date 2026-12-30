@@ -558,10 +558,13 @@ impl<'a, A: PagingAttributes> UpdatableDescriptor<'a, A> {
         let val = Descriptor::<A>::bits_from_parts(pa, flags);
         match &mut self.descriptor {
             DescriptorEnum::Active(d) | DescriptorEnum::Inactive(d) => {
-                let old = d.0.swap(val, Ordering::Release);
-                self.updated |= val != old;
-                #[cfg(test)]
-                crate::tlb::store(&d.0, old, val);
+                let old = d.0.load(Ordering::Relaxed);
+                if val != old {
+                    d.0.store(val, Ordering::Release);
+                    self.updated = true;
+                    #[cfg(test)]
+                    crate::tlb::store(&d.0, old, val);
+                }
             }
             DescriptorEnum::ActiveClone(d, _) | DescriptorEnum::InactiveClone(d, _) => {
                 self.updated |= *d != val;
